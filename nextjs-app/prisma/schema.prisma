@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Using strings for status because SQLite connector has limited enum and JSON support
+
+model User {
+  id         Int     @id @default(autoincrement())
+  email      String  @unique
+  name       String?
+  password   String?
+  isAdmin    Boolean @default(false)
+  orders     Order[]
+  createdAt  DateTime @default(now())
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  slug      String    @unique
+  products  Product[]
+}
+
+model Product {
+  id          Int             @id @default(autoincrement())
+  name        String
+  slug        String          @unique
+  description String?
+  basePrice   Int             // stored in cents
+  currency    String          @default("USD")
+  images      String?   // JSON string of image URLs
+  active      Boolean         @default(true)
+  categoryId  Int?
+  category    Category?       @relation(fields: [categoryId], references: [id])
+  variants    ProductVariant[]
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model ProductVariant {
+  id         Int   @id @default(autoincrement())
+  product    Product @relation(fields: [productId], references: [id])
+  productId  Int
+  name       String?
+  sku        String? @unique
+  price      Int     // in cents (override base price if present)
+  stock      Int     @default(0)
+  attributes String?
+}
+
+model Cart {
+  id        Int       @id @default(autoincrement())
+  sessionId String    @unique
+  items     CartItem[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model CartItem {
+  id         Int   @id @default(autoincrement())
+  cart       Cart  @relation(fields: [cartId], references: [id])
+  cartId     Int
+  product    Product @relation(fields: [productId], references: [id])
+  productId  Int
+  variantId  Int?
+  quantity   Int
+}
+
+model Order {
+  id              Int          @id @default(autoincrement())
+  user            User?        @relation(fields: [userId], references: [id])
+  userId          Int?
+  total           Int          // cents
+  currency        String       @default("USD")
+  status          String       @default("PENDING")
+  stripePaymentId String?
+  items           OrderItem[]
+  shippingAddress String?
+  createdAt       DateTime     @default(now())
+}
+
+model OrderItem {
+  id         Int    @id @default(autoincrement())
+  order      Order  @relation(fields: [orderId], references: [id])
+  orderId    Int
+  product    Product @relation(fields: [productId], references: [id])
+  productId  Int
+  variantId  Int?
+  quantity   Int
+  unitPrice  Int    // cents
+}
+
+
+model Discount {
+  id        Int     @id @default(autoincrement())
+  code      String  @unique
+  amount    Int?    // fixed cents discount
+  percent   Int?    // percent discount 0-100
+  active    Boolean @default(true)
+  expiresAt DateTime?
+}
